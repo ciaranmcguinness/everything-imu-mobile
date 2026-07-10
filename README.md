@@ -66,7 +66,9 @@ It pairs with the desktop hub, which owns the SlimeVR handoff.
   DualShock 4, Joy-Con 1, Pro Controller, and any pad whose motion sensors the
   system exposes through Android's InputDevice sensor API, with battery and
   rumble. Pair in system Bluetooth settings and they stream automatically while
-  connected to the desktop.
+  connected to the desktop. On rooted phones, original Joy-Con / Pro Controller
+  forwarding also tries to load the kernel `hid-nintendo` module if Android has
+  not exposed their motion sensors yet.
 - Hub roles: phone + gamepads, phone only, or gamepads only.
 
 **Haptics**
