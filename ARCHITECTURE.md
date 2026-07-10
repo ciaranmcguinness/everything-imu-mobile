@@ -120,7 +120,10 @@ disconnect or app shutdown suppresses the reconnect.
 Bluetooth Classic HID controllers (Joy-Con 1, DualSense over BT, Wii Remote)
 can't be hosted by an unrooted Android app. Those reach the desktop directly, or
 are forwarded through the InputDevice path below when Android exposes their
-motion sensors.
+motion sensors. On rooted phones, the gamepad path can make one best-effort
+attempt to load the kernel `hid-nintendo` module so original Joy-Con / Switch
+Pro Controller devices become InputDevice motion sensors when the vendor kernel
+ships that module but leaves it unloaded.
 
 ## Gamepad forwarding
 
@@ -128,7 +131,10 @@ On Android 12+ (`API 31`), `GamepadSensorForwarder` reads the accelerometer and
 gyroscope that Android exposes on a system-paired gamepad through the InputDevice
 sensor API. `GamepadKinds` maps the USB vendor/product ID to a protocol kind
 (DualSense, DualShock 4, Joy-Con 1, Pro Controller, or a generic gamepad) and it
-forwards battery and rumble alongside motion.
+forwards battery and rumble alongside motion. For Nintendo pads that appear
+without motion sensors, `JoyConRootSupport` can invoke `su` to try `modprobe` or
+`insmod` for common `hid-nintendo.ko` locations before falling back to the normal
+unsupported state.
 
 ## Haptics
 

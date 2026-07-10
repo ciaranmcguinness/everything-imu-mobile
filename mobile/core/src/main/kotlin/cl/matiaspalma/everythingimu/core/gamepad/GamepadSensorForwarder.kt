@@ -83,6 +83,8 @@ class GamepadSensorForwarder(
     // haptics rules bound to the old handle would rumble into the void.
     private val descriptorHandles = HashMap<String, Int>()
 
+    private val joyConRootAttempts: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
+
     /** One streaming pad: its sensor listeners + latest accel for pairing. */
     private inner class ForwardedPad(
         val device: InputDevice,
@@ -137,6 +139,7 @@ class GamepadSensorForwarder(
         if (forwarded.containsKey(deviceId)) return
         val device = InputDevice.getDevice(deviceId) ?: return
         if (suppressed.contains(device.descriptor)) return
+        maybeEnableJoyConRootSupport(deviceId, device)
         val sm = device.sensorManager
         val hasMotion = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null &&
             sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
@@ -148,8 +151,10 @@ class GamepadSensorForwarder(
         _running.value = true
         inputManager.registerInputDeviceListener(deviceListener, handler)
         refresh()
+        maybeEnableJoyConRootSupportForConnectedPads()
         // Auto-forward every motion-capable pad already present (that the user
         // has not explicitly suppressed this session).
+        refresh()
         for (entry in _entries.value) {
             val descriptor = InputDevice.getDevice(entry.deviceId)?.descriptor
             if (entry.hasMotion && (descriptor == null || descriptor !in suppressed)) {
@@ -282,6 +287,27 @@ class GamepadSensorForwarder(
         }
         pad.batteryTick = tick
         handler.postDelayed(tick, BATTERY_EVERY_MS)
+    }
+
+    private fun maybeEnableJoyConRootSupportForConnectedPads() {
+        for (id in inputManager.inputDeviceIds) {
+            InputDevice.getDevice(id)?.let { maybeEnableJoyConRootSupport(id, it) }
+        }
+    }
+
+    private fun maybeEnableJoyConRootSupport(deviceId: Int, device: InputDevice) {
+        if (!JoyConRootSupport.isOriginalNintendoPad(device.vendorId, device.productId)) return
+        if (!joyConRootAttempts.add(device.descriptor)) return
+        val sm = device.sensorManager
+        val hasMotion = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null &&
+            sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
+        if (hasMotion) return
+        handler.post {
+            if (JoyConRootSupport.tryLoadHidNintendo()) {
+                refresh()
+                autoForward(deviceId)
+            }
+        }
     }
 
     private fun refresh() {
